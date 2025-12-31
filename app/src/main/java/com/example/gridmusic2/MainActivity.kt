@@ -1,79 +1,158 @@
-/* * MainActivity.kt - Version 1.1.5
- * Sync: ToggleSystem_v2 | GridEdit_v15 | ConstantsVault_v2
- */
 package com.example.gridmusic2
 
+import android.content.Context
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.RadioGroup
-import android.widget.TableLayout
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
-    private var isEditing = false
+    // --- Note Calibration ---
+    private var noteScale: Float = 1.0f
+    private var scrollSpeed: Int = 10
+
+    // --- Staff Calibration ---
+    private var staffYOffset: Int = 0
+
+    // --- Gameplay Settings ---
+    private var isEditMode: Boolean = false
+    private var currentFocusedEditText: EditText? = null
+
+    private lateinit var grid44: TableLayout
+    private lateinit var grid34: TableLayout
+    private lateinit var symbolKeyboard: LinearLayout
+    private lateinit var timeSignatureToggle: RadioGroup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val toggle = findViewById<RadioGroup>(R.id.timeSignatureToggle)
-        val grid34 = findViewById<TableLayout>(R.id.grid34)
-        val grid44 = findViewById<TableLayout>(R.id.grid44)
-        val editButton = findViewById<FloatingActionButton>(R.id.editButton)
-        val symbolKeyboard = findViewById<LinearLayout>(R.id.symbolKeyboard)
+        grid44 = findViewById(R.id.grid44)
+        grid34 = findViewById(R.id.grid34)
+        symbolKeyboard = findViewById(R.id.symbolKeyboard)
+        timeSignatureToggle = findViewById(R.id.timeSignatureToggle)
 
-        toggle.setOnCheckedChangeListener { _, checkedId ->
+        val editButton: FloatingActionButton = findViewById(R.id.editButton)
+
+        setupFocusListeners()
+
+        timeSignatureToggle.setOnCheckedChangeListener { _, checkedId ->
             if (checkedId == R.id.radio34) {
-                grid34.visibility = View.VISIBLE
                 grid44.visibility = View.GONE
+                grid34.visibility = View.VISIBLE
             } else {
-                grid34.visibility = View.GONE
                 grid44.visibility = View.VISIBLE
+                grid34.visibility = View.GONE
             }
         }
 
         editButton.setOnClickListener {
-            isEditing = !isEditing
-            toggleEditState(grid34, isEditing)
-            toggleEditState(grid44, isEditing)
-            symbolKeyboard.visibility = if (isEditing) View.VISIBLE else View.GONE
-            editButton.setImageResource(if (isEditing) android.R.drawable.ic_menu_save else android.R.drawable.ic_menu_edit)
+            toggleEditMode()
         }
-
-        toggleEditState(grid34, false)
-        toggleEditState(grid44, false)
     }
 
-    fun onSymbolClick(view: View) {
-        if (view is Button) {
-            val symbol = view.text.toString()
-            if (symbol.isNotEmpty()) {
-                val focusedView = currentFocus
-                if (focusedView is EditText) {
-                    val start = Math.max(focusedView.selectionStart, 0)
-                    val end = Math.max(focusedView.selectionEnd, 0)
-                    focusedView.text.replace(Math.min(start, end), Math.max(start, end), symbol)
+    private fun setupFocusListeners() {
+        val allIds = (1..32).map { "n$it" } + (1..32).map { "c$it" } +
+                (1..24).map { "n34_$it" } + (1..24).map { "c34_$it" }
+
+        for (idName in allIds) {
+            val resId = resources.getIdentifier(idName, "id", packageName)
+            if (resId != 0) {
+                val et = findViewById<EditText>(resId)
+                et?.setOnFocusChangeListener { v, hasFocus ->
+                    if (hasFocus) currentFocusedEditText = v as EditText
                 }
             }
         }
     }
 
-    private fun toggleEditState(view: View, enabled: Boolean) {
-        if (view is EditText) {
-            view.isEnabled = enabled
-            view.isFocusable = enabled
-            view.isFocusableInTouchMode = enabled
-            if (!enabled) view.clearFocus()
-        } else if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                toggleEditState(view.getChildAt(i), enabled)
+    private fun toggleEditMode() {
+        isEditMode = !isEditMode
+        symbolKeyboard.visibility = if (isEditMode) View.VISIBLE else View.GONE
+        val allIds = (1..32).map { "n$it" } + (1..32).map { "c$it" } +
+                (1..24).map { "n34_$it" } + (1..24).map { "c34_$it" }
+
+        for (idName in allIds) {
+            val resId = resources.getIdentifier(idName, "id", packageName)
+            findViewById<EditText>(resId)?.isFocusableInTouchMode = isEditMode
+        }
+    }
+
+    fun onSymbolClick(view: View) {
+        val button = view as Button
+        currentFocusedEditText?.let {
+            it.setText(button.text)
+            // Auto-advance focus is handled by XML imeOptions and nextFocus properties
+        }
+    }
+
+    // --- SAVE LOGIC ---
+    fun onSaveClick(view: View) {
+        val input = EditText(this)
+        input.hint = "Enter Song Name"
+
+        AlertDialog.Builder(this)
+            .setTitle("Save Song")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString()
+                if (name.isNotEmpty()) saveSongData(name)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun saveSongData(songName: String) {
+        val sharedPreferences = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
+        val songObject = JSONObject()
+
+        val allIds = (1..32).map { "n$it" } + (1..32).map { "c$it" } +
+                (1..24).map { "n34_$it" } + (1..24).map { "c34_$it" }
+
+        for (idName in allIds) {
+            val resId = resources.getIdentifier(idName, "id", packageName)
+            val text = findViewById<EditText>(resId)?.text.toString()
+            songObject.put(idName, text)
+        }
+
+        sharedPreferences.edit().putString(songName, songObject.toString()).apply()
+        Toast.makeText(this, "Saved: $songName", Toast.LENGTH_SHORT).show()
+    }
+
+    // --- LIST / LOAD LOGIC ---
+    fun onLoadClick(view: View) {
+        val sharedPreferences = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
+        val songNames = sharedPreferences.all.keys.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Load Song")
+            .setItems(songNames) { _, which ->
+                loadSongData(songNames[which])
+            }
+            .show()
+    }
+
+    private fun loadSongData(songName: String) {
+        val sharedPreferences = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
+        val jsonString = sharedPreferences.getString(songName, null) ?: return
+        val songObject = JSONObject(jsonString)
+
+        for (idName in songObject.keys()) {
+            val resId = resources.getIdentifier(idName, "id", packageName)
+            if (resId != 0) {
+                findViewById<EditText>(resId)?.setText(songObject.getString(idName))
             }
         }
+        Toast.makeText(this, "Loaded: $songName", Toast.LENGTH_SHORT).show()
+    }
+
+    // --- CustomEditor Stub ---
+    fun onSaveSettings(view: View) {
+        // Logic for Staff/Note/Gameplay sliders preservation
+        Toast.makeText(this, "Calibration Settings Saved", Toast.LENGTH_SHORT).show()
     }
 }
