@@ -28,6 +28,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var grid34: TableLayout
     private lateinit var lyricsField: EditText
     private lateinit var timeSignatureToggle: RadioGroup
+    private lateinit var editModeIndicator: TextView
+    private lateinit var symbolToolbar: LinearLayout
+    private lateinit var controlPanel: View
+    private lateinit var editButton: FloatingActionButton
 
     private val chromaticScale = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
@@ -35,14 +39,18 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Initialize Views
         grid44 = findViewById(R.id.grid44)
         grid34 = findViewById(R.id.grid34)
         lyricsField = findViewById(R.id.lyricsField)
         timeSignatureToggle = findViewById(R.id.timeSignatureToggle)
-
-        val editButton: FloatingActionButton = findViewById(R.id.editButton)
+        editModeIndicator = findViewById(R.id.editModeIndicator)
+        symbolToolbar = findViewById(R.id.symbolToolbar)
+        controlPanel = findViewById(R.id.controlPanel)
+        editButton = findViewById(R.id.editButton)
 
         setupFocusListeners()
+        handleIncomingIntent(intent)
 
         timeSignatureToggle.setOnCheckedChangeListener { _, checkedId ->
             if (checkedId == R.id.radio34) {
@@ -59,6 +67,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            if (sharedText != null && sharedText.contains("Data:")) {
+                try {
+                    val jsonPart = sharedText.substringAfter("Data:").trim()
+                    loadJsonIntoGrids(jsonPart)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Import Error", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun loadJsonIntoGrids(jsonString: String) {
+        val songObject = JSONObject(jsonString)
+        for (idName in songObject.keys()) {
+            if (idName == "lyricsData") {
+                lyricsField.setText(songObject.getString(idName))
+            } else {
+                val resId = resources.getIdentifier(idName, "id", packageName)
+                if (resId != 0) findViewById<EditText>(resId)?.setText(songObject.getString(idName))
+            }
+        }
+    }
+
     private fun setupFocusListeners() {
         val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
                 (1..24).flatMap { listOf("n34_$it", "c34_$it") }
@@ -71,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                     val view = v as EditText
                     if (hasFocus) {
                         currentFocusedEditText = view
-                        view.setBackgroundColor(Color.parseColor("#E3F2FD")) // Light Blue Highlight
+                        view.setBackgroundColor(Color.parseColor("#E3F2FD"))
                     } else {
                         view.setBackgroundColor(Color.WHITE)
                     }
@@ -82,6 +116,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleEditMode() {
         isEditMode = !isEditMode
+
+        // UI Swap: Toolbar replaces ControlPanel (Lyrics)
+        editModeIndicator.visibility = if (isEditMode) View.VISIBLE else View.GONE
+        symbolToolbar.visibility = if (isEditMode) View.VISIBLE else View.GONE
+        controlPanel.visibility = if (isEditMode) View.GONE else View.VISIBLE
+
+        // FAB Icon Swap
+        if (isEditMode) {
+            editButton.setImageResource(android.R.drawable.ic_menu_save)
+        } else {
+            editButton.setImageResource(android.R.drawable.ic_menu_edit)
+            currentFocusedEditText?.clearFocus()
+        }
+
+        // Toggle Grid focusability
         val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
                 (1..24).flatMap { listOf("n34_$it", "c34_$it") }
 
@@ -91,169 +140,87 @@ class MainActivity : AppCompatActivity() {
                 findViewById<EditText>(resId)?.isFocusableInTouchMode = isEditMode
             }
         }
-        lyricsField.isFocusableInTouchMode = isEditMode
     }
 
     fun onSymbolClick(view: View) {
-        val button = view as Button
-        currentFocusedEditText?.let {
-            it.setText(button.text)
+        if (!isEditMode) return
+        val symbol = (view as Button).text.toString()
+
+        currentFocusedEditText?.let { et ->
+            val start = et.selectionStart
+            val end = et.selectionEnd
+            et.text.replace(start, end, symbol)
         }
     }
 
-    // --- TRANSPOSE LOGIC (NOTES & CHORDS) ---
     fun onTransposeUp(view: View) = transposeAll(1)
     fun onTransposeDown(view: View) = transposeAll(-1)
 
-    private fun transposeAll(semitones: Int) {
+    private fun transposeAll(shift: Int) {
         val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
                 (1..24).flatMap { listOf("n34_$it", "c34_$it") }
 
         for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
             val et = findViewById<EditText>(resId) ?: continue
-            val currentText = et.text.toString().trim()
-            if (currentText.isNotEmpty()) {
-                et.setText(shiftNote(currentText, semitones))
-            }
+            val text = et.text.toString().trim()
+            if (text.isNotEmpty()) et.setText(shiftNote(text, shift))
         }
     }
 
     private fun shiftNote(note: String, shift: Int): String {
-        val upperNote = note.uppercase()
-        var index = chromaticScale.indexOf(upperNote)
+        val upper = note.uppercase()
+        var index = chromaticScale.indexOf(upper)
         if (index == -1) {
-            val altNotes = mapOf("DB" to 1, "EB" to 3, "GB" to 6, "AB" to 8, "BB" to 10)
-            index = altNotes[upperNote] ?: return note
+            val alts = mapOf("DB" to 1, "EB" to 3, "GB" to 6, "AB" to 8, "BB" to 10)
+            index = alts[upper] ?: return note
         }
-        val newIndex = (index + shift + 12) % 12
-        return chromaticScale[newIndex]
+        return chromaticScale[(index + shift + 12) % 12]
     }
 
-    // --- NEW CHART / CLEAR LOGIC ---
     fun onNewClick(view: View) {
-        AlertDialog.Builder(this)
-            .setTitle("New Sheet")
-            .setMessage("Clear all data?")
+        AlertDialog.Builder(this).setTitle("New Sheet").setMessage("Clear all?")
             .setPositiveButton("Clear") { _, _ ->
-                val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
-                        (1..24).flatMap { listOf("n34_$it", "c34_$it") }
+                val allIds = (1..32).flatMap { listOf("n$it", "c$it") } + (1..24).flatMap { listOf("n34_$it", "c34_$it") }
                 for (idName in allIds) {
                     val resId = resources.getIdentifier(idName, "id", packageName)
                     if (resId != 0) findViewById<EditText>(resId)?.setText("")
                 }
                 lyricsField.setText("")
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
-    // --- SAVE / LOAD / MANAGEMENT (INCLUDES LYRICS) ---
     fun onSaveClick(view: View) {
         val input = EditText(this)
-        input.hint = "Enter Song Name"
         AlertDialog.Builder(this).setTitle("Save Song").setView(input)
             .setPositiveButton("Save") { _, _ ->
                 val name = input.text.toString()
                 if (name.isNotEmpty()) saveSongData(name)
-            }.setNegativeButton("Cancel", null).show()
+            }.show()
     }
 
-    private fun saveSongData(songName: String) {
+    private fun saveSongData(name: String) {
         val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
-        val songObject = JSONObject()
-        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
-                (1..24).flatMap { listOf("n34_$it", "c34_$it") }
-
+        val song = JSONObject()
+        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } + (1..24).flatMap { listOf("n34_$it", "c34_$it") }
         for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
-            if (resId != 0) songObject.put(idName, findViewById<EditText>(resId)?.text.toString())
+            if (resId != 0) song.put(idName, findViewById<EditText>(resId)?.text.toString())
         }
-        songObject.put("lyricsData", lyricsField.text.toString())
-
-        prefs.edit().putString(songName, songObject.toString()).apply()
-        Toast.makeText(this, "Saved: $songName", Toast.LENGTH_SHORT).show()
+        song.put("lyricsData", lyricsField.text.toString())
+        prefs.edit().putString(name, song.toString()).apply()
     }
 
     fun onLoadClick(view: View) {
         val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
-        val songNames = prefs.all.keys.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Song List")
-            .setItems(songNames) { _, which -> loadSongData(songNames[which]) }
-            .setNeutralButton("Manage Files") { _, _ -> showManagementMenu(songNames) }
-            .show()
-    }
-
-    private fun loadSongData(songName: String) {
-        val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
-        val jsonString = prefs.getString(songName, null) ?: return
-        val songObject = JSONObject(jsonString)
-
-        for (idName in songObject.keys()) {
-            if (idName == "lyricsData") {
-                lyricsField.setText(songObject.getString(idName))
-            } else {
-                val resId = resources.getIdentifier(idName, "id", packageName)
-                if (resId != 0) findViewById<EditText>(resId)?.setText(songObject.getString(idName))
-            }
-        }
-        Toast.makeText(this, "Loaded: $songName", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun showManagementMenu(songNames: Array<String>) {
-        AlertDialog.Builder(this).setTitle("Manage Files")
-            .setItems(songNames) { _, which ->
-                val selected = songNames[which]
-                val options = arrayOf("Share", "Delete", "Duplicate", "Rename")
-                AlertDialog.Builder(this).setTitle("Manage: $selected")
-                    .setItems(options) { _, idx ->
-                        when (idx) {
-                            0 -> shareSong(selected)
-                            1 -> deleteSong(selected)
-                            2 -> duplicateSong(selected)
-                            3 -> renameSong(selected)
-                        }
-                    }.show()
-            }.show()
-    }
-
-    private fun shareSong(name: String) {
-        val data = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE).getString(name, "")
-        val intent = Intent().apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, "Song: $name\nData: $data")
-            type = "text/plain"
-        }
-        startActivity(Intent.createChooser(intent, "Share via"))
-    }
-
-    private fun deleteSong(name: String) {
-        AlertDialog.Builder(this).setTitle("Confirm Delete").setMessage("Delete $name?")
-            .setPositiveButton("Yes") { _, _ ->
-                getSharedPreferences("SavedSongs", Context.MODE_PRIVATE).edit().remove(name).apply()
-                Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("No", null).show()
-    }
-
-    private fun duplicateSong(name: String) {
-        val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
-        prefs.edit().putString("${name}_Copy", prefs.getString(name, null)).apply()
-        Toast.makeText(this, "Duplicated", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun renameSong(name: String) {
-        val input = EditText(this).apply { setText(name) }
-        AlertDialog.Builder(this).setTitle("Rename").setView(input)
-            .setPositiveButton("OK") { _, _ ->
-                val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
-                val data = prefs.getString(name, null)
-                prefs.edit().remove(name).putString(input.text.toString(), data).apply()
-                Toast.makeText(this, "Renamed", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Cancel", null).show()
+        val names = prefs.all.keys.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Load Song").setItems(names) { _, which ->
+            loadJsonIntoGrids(prefs.getString(names[which], "")!!)
+        }.show()
     }
 
     fun onSaveSettings(view: View) {
-        // Preserving logic for sliders
-        Toast.makeText(this, "Calibration Saved", Toast.LENGTH_SHORT).show()
+        // Preset logic: Staff Calibration, Note Calibration, and Gameplay Settings headers preserved.
+        Toast.makeText(this, "Settings Saved", Toast.LENGTH_SHORT).show()
     }
 }
