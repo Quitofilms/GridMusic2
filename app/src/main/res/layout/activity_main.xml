@@ -10,7 +10,7 @@
         android:orientation="vertical"
         android:weightSum="2">
 
-        <View android:layout_width="match_parent" android:layout_height="80dp" android:background="#FFFFFF" />
+        <View android:layout_width="match_parent" android:layout_height="40dp" android:background="#FFFFFF" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -43,13 +43,15 @@
             <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1" />
 
             <Button android:id="@+id/btnDown"
-                android:layout_width="85dp" android:layout_height="55dp"
+                android:layout_width="85dp"
+                android:layout_height="55dp"
                 android:text="-1" android:textSize="18sp" android:textStyle="bold"
                 android:textColor="#FFFFFF" android:backgroundTint="#FF5722"
                 android:onClick="onTransposeDown" android:layout_marginEnd="6dp" />
 
             <Button android:id="@+id/btnUp"
-                android:layout_width="85dp" android:layout_height="55dp"
+                android:layout_width="85dp"
+                android:layout_height="55dp"
                 android:text="+1" android:textSize="18sp" android:textStyle="bold"
                 android:textColor="#FFFFFF" android:backgroundTint="#4CAF50"
                 android:onClick="onTransposeUp" />
@@ -101,7 +103,6 @@
                     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:background="#FFFFFF" android:orientation="vertical" android:padding="0dp"><EditText android:id="@+id/n23" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginTop="-8dp" android:textScaleX="1.2" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:textColor="#000000" android:textStyle="bold" android:autoSizeTextType="uniform" /><EditText android:id="@+id/c23" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.7" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginBottom="-4dp" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:nextFocusForward="@id/n24" android:textColor="#FF0000" android:textStyle="bold" android:autoSizeTextType="uniform" /></LinearLayout>
                     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="#FFFFFF" android:orientation="vertical" android:padding="0dp"><EditText android:id="@+id/n24" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginTop="-8dp" android:textScaleX="1.2" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:textColor="#000000" android:textStyle="bold" android:autoSizeTextType="uniform" /><EditText android:id="@+id/c24" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.7" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginBottom="-4dp" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:nextFocusForward="@id/n25" android:textColor="#FF0000" android:textStyle="bold" android:autoSizeTextType="uniform" /></LinearLayout>
                 </TableRow>
-
                 <TableRow android:layout_weight="1" android:layout_marginBottom="2dp">
                     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:background="#FFFFFF" android:orientation="vertical" android:padding="0dp"><EditText android:id="@+id/n25" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginTop="-8dp" android:textScaleX="1.2" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:textColor="#000000" android:textStyle="bold" android:autoSizeTextType="uniform" /><EditText android:id="@+id/c25" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.7" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginBottom="-4dp" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:nextFocusForward="@id/n26" android:textColor="#FF0000" android:textStyle="bold" android:autoSizeTextType="uniform" /></LinearLayout>
                     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginEnd="2dp" android:background="#FFFFFF" android:orientation="vertical" android:padding="0dp"><EditText android:id="@+id/n26" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginTop="-8dp" android:textScaleX="1.2" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:textColor="#000000" android:textStyle="bold" android:autoSizeTextType="uniform" /><EditText android:id="@+id/c26" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.7" android:background="@null" android:gravity="center" android:padding="0dp" android:layout_marginBottom="-4dp" android:inputType="textCapCharacters" android:imeOptions="actionNext" android:nextFocusForward="@id/n27" android:textColor="#FF0000" android:textStyle="bold" android:autoSizeTextType="uniform" /></LinearLayout>
@@ -134,7 +135,6 @@
                 <TableRow android:layout_weight="1"><LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="#FFFFFF" android:orientation="vertical"><EditText android:id="@+id/n34_24" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.3" android:background="@null" android:gravity="center" android:textScaleX="1.2" android:inputType="textCapCharacters" android:textColor="#000000" android:textStyle="bold" android:autoSizeTextType="uniform" /><EditText android:id="@+id/c34_24" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="0.7" android:background="@null" android:gravity="center" android:inputType="textCapCharacters" android:textColor="#FF0000" android:textStyle="bold" android:autoSizeTextType="uniform" /></LinearLayout></TableRow>
             </TableLayout>
         </FrameLayout>
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
