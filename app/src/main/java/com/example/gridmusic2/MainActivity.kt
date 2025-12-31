@@ -2,6 +2,7 @@ package com.example.gridmusic2
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.*
@@ -25,7 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var grid44: TableLayout
     private lateinit var grid34: TableLayout
-    private lateinit var symbolKeyboard: LinearLayout
+    private lateinit var lyricsField: EditText
     private lateinit var timeSignatureToggle: RadioGroup
 
     private val chromaticScale = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -36,7 +37,7 @@ class MainActivity : AppCompatActivity() {
 
         grid44 = findViewById(R.id.grid44)
         grid34 = findViewById(R.id.grid34)
-        symbolKeyboard = findViewById(R.id.symbolKeyboard)
+        lyricsField = findViewById(R.id.lyricsField)
         timeSignatureToggle = findViewById(R.id.timeSignatureToggle)
 
         val editButton: FloatingActionButton = findViewById(R.id.editButton)
@@ -59,15 +60,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupFocusListeners() {
-        val allIds = (1..32).map { "n$it" } + (1..32).map { "c$it" } +
-                (1..24).map { "n34_$it" } + (1..24).map { "c34_$it" }
+        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
+                (1..24).flatMap { listOf("n34_$it", "c34_$it") }
 
         for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
             if (resId != 0) {
                 val et = findViewById<EditText>(resId)
                 et?.setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) currentFocusedEditText = v as EditText
+                    val view = v as EditText
+                    if (hasFocus) {
+                        currentFocusedEditText = view
+                        view.setBackgroundColor(Color.parseColor("#E3F2FD")) // Light Blue Highlight
+                    } else {
+                        view.setBackgroundColor(Color.WHITE)
+                    }
                 }
             }
         }
@@ -75,9 +82,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleEditMode() {
         isEditMode = !isEditMode
-        symbolKeyboard.visibility = if (isEditMode) View.VISIBLE else View.GONE
-        val allIds = (1..32).map { "n$it" } + (1..32).map { "c$it" } +
-                (1..24).map { "n34_$it" } + (1..24).map { "c34_$it" }
+        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
+                (1..24).flatMap { listOf("n34_$it", "c34_$it") }
 
         for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
@@ -85,6 +91,7 @@ class MainActivity : AppCompatActivity() {
                 findViewById<EditText>(resId)?.isFocusableInTouchMode = isEditMode
             }
         }
+        lyricsField.isFocusableInTouchMode = isEditMode
     }
 
     fun onSymbolClick(view: View) {
@@ -94,13 +101,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // --- TRANSPOSE LOGIC ---
+    // --- TRANSPOSE LOGIC (NOTES & CHORDS) ---
     fun onTransposeUp(view: View) = transposeAll(1)
     fun onTransposeDown(view: View) = transposeAll(-1)
 
     private fun transposeAll(semitones: Int) {
-        val noteIds = (1..32).map { "n$it" } + (1..24).map { "n34_$it" }
-        for (idName in noteIds) {
+        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
+                (1..24).flatMap { listOf("n34_$it", "c34_$it") }
+
+        for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
             val et = findViewById<EditText>(resId) ?: continue
             val currentText = et.text.toString().trim()
@@ -121,7 +130,25 @@ class MainActivity : AppCompatActivity() {
         return chromaticScale[newIndex]
     }
 
-    // --- SAVE / LOAD / MANAGEMENT LOGIC ---
+    // --- NEW CHART / CLEAR LOGIC ---
+    fun onNewClick(view: View) {
+        AlertDialog.Builder(this)
+            .setTitle("New Sheet")
+            .setMessage("Clear all data?")
+            .setPositiveButton("Clear") { _, _ ->
+                val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
+                        (1..24).flatMap { listOf("n34_$it", "c34_$it") }
+                for (idName in allIds) {
+                    val resId = resources.getIdentifier(idName, "id", packageName)
+                    if (resId != 0) findViewById<EditText>(resId)?.setText("")
+                }
+                lyricsField.setText("")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    // --- SAVE / LOAD / MANAGEMENT (INCLUDES LYRICS) ---
     fun onSaveClick(view: View) {
         val input = EditText(this)
         input.hint = "Enter Song Name"
@@ -135,11 +162,15 @@ class MainActivity : AppCompatActivity() {
     private fun saveSongData(songName: String) {
         val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
         val songObject = JSONObject()
-        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } + (1..24).flatMap { listOf("n34_$it", "c34_$it") }
+        val allIds = (1..32).flatMap { listOf("n$it", "c$it") } +
+                (1..24).flatMap { listOf("n34_$it", "c34_$it") }
+
         for (idName in allIds) {
             val resId = resources.getIdentifier(idName, "id", packageName)
             if (resId != 0) songObject.put(idName, findViewById<EditText>(resId)?.text.toString())
         }
+        songObject.put("lyricsData", lyricsField.text.toString())
+
         prefs.edit().putString(songName, songObject.toString()).apply()
         Toast.makeText(this, "Saved: $songName", Toast.LENGTH_SHORT).show()
     }
@@ -157,9 +188,14 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("SavedSongs", Context.MODE_PRIVATE)
         val jsonString = prefs.getString(songName, null) ?: return
         val songObject = JSONObject(jsonString)
+
         for (idName in songObject.keys()) {
-            val resId = resources.getIdentifier(idName, "id", packageName)
-            if (resId != 0) findViewById<EditText>(resId)?.setText(songObject.getString(idName))
+            if (idName == "lyricsData") {
+                lyricsField.setText(songObject.getString(idName))
+            } else {
+                val resId = resources.getIdentifier(idName, "id", packageName)
+                if (resId != 0) findViewById<EditText>(resId)?.setText(songObject.getString(idName))
+            }
         }
         Toast.makeText(this, "Loaded: $songName", Toast.LENGTH_SHORT).show()
     }
@@ -217,6 +253,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun onSaveSettings(view: View) {
+        // Preserving logic for sliders
         Toast.makeText(this, "Calibration Saved", Toast.LENGTH_SHORT).show()
     }
 }
